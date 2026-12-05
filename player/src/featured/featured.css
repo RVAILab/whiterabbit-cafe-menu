@@ -218,6 +218,8 @@
 
 /* The photos turn slowly, one revolution per 90s (SPIN_SECONDS in FeaturedLayout). */
 .ft-spin { animation: ftSwirl 90s linear infinite; }
+/* An animated WebP moves on its own: no spin, and shown whole (its frames need not be square). */
+.ft-animated { object-fit: contain; }
 
 .ft-food-section > .ft-pic { align-self: center; margin-bottom: 8px; }
 .ft-food .ft-hero { font-size: calc(32px * var(--ft-s, 1)); }
