@@ -9,6 +9,7 @@ import { CalibrationGrid, CalibrationHandles } from '../rabbitHole/Calibration'
 import { PinnedSurface } from '../rabbitHole/PinnedSurface'
 import { useEventTitleFit } from '../rabbitHole/useEventTitleFit'
 import { Stage, StageLayer } from '../rabbitHole/Stage'
+import { useAnimatedImage } from './animatedImage'
 import { formatClock } from './clock'
 import { FeaturedBackdrop } from './FeaturedBackdrop'
 import { itemPrice, planFeatured, planShowcase, type FeaturedBlock, type ShowcaseCard } from './planFeatured'
@@ -33,9 +34,10 @@ const SPIN_SECONDS = 90
 function Picture({ item, color, plate = false }: { item: ProjectedMenuItemV2; color?: string; plate?: boolean }) {
   const src = imageSrc(item.imageUrl)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const animated = useAnimatedImage(src)
   if (src && src !== failedSrc) {
     return <img
-        className="ft-pic ft-spin"
+        className={animated ? 'ft-pic ft-animated' : 'ft-pic ft-spin'}
         src={src}
         alt={item.name}
         // Each photo starts at its own angle so the cups don't turn in lockstep.
