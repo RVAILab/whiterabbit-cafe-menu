@@ -94,7 +94,8 @@ function LeadBlock({ block }: { block: FeaturedBlock }) {
         </div>
       </div>
       {block.items.length > 0 && (
-        <div className="ft-lead-list">{block.items.map((item) => <Line key={item.id} item={item} />)}</div>
+        // shortcut: a short list (a festival's few cocktails) gets one column; 6 is by eye, tune if a block looks sparse or long.
+        <div className={`ft-lead-list${block.items.length <= 6 ? ' one-col' : ''}`}>{block.items.map((item) => <Line key={item.id} item={item} />)}</div>
       )}
     </section>
   )

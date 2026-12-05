@@ -142,6 +142,8 @@
   border-top: 2px solid #2b381f;
 }
 
+.ft-lead-list.one-col { grid-template-columns: minmax(0, 1fr); }
+
 /* The 2×2 grid of drink blocks. */
 .ft-grid {
   position: absolute;
