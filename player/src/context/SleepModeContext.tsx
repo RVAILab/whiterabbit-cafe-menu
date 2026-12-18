@@ -96,6 +96,8 @@ export function SleepModeProvider({ children }: SleepModeProviderProps) {
   )
 }
 
+// The hook lives beside its provider on purpose; the rule only affects dev hot reload.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useSleepMode() {
   const context = useContext(SleepModeContext)
   if (!context) {

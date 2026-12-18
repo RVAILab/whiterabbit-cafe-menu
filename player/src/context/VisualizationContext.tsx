@@ -96,6 +96,8 @@ export function VisualizationProvider({ children }: VisualizationProviderProps) 
   )
 }
 
+// The hook lives beside its provider on purpose; the rule only affects dev hot reload.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useVisualization() {
   const context = useContext(VisualizationContext)
   if (!context) {
