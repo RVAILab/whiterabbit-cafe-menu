@@ -47,6 +47,7 @@ export function MassageOverlay() {
         `}
       </style>
       <div
+        data-testid="massage-overlay"
         style={{
           position: 'fixed',
           inset: 0,

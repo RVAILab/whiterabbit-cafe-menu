@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useSleepMode } from '../context/SleepModeContext'
+import { CAFE_STATE_HOLE_SPEED } from '../lib/cafeState'
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../lib/homography'
 import { createHoleLoop, type HoleLoop } from './holeLoop'
 import { getHoleVariant, type HoleVariantId } from './holeVariants'
@@ -11,7 +12,7 @@ export interface HoleCanvasProps {
   speed: number
   /** Speed multiplier the loop eases toward; the gulp sets 5, then 1. Default 1. */
   speedTarget?: number
-  /** Extra pause (e.g. calibration). Overlays and a hidden tab always pause. */
+  /** Extra pause (e.g. calibration). A hidden tab always pauses; a cafe state only slows the hole. */
   paused?: boolean
 }
 
@@ -38,7 +39,7 @@ const prefersReducedMotion = () => reducedMotionQuery()?.matches ?? false
 export function HoleCanvas({ variant, speed, speedTarget = 1, paused = false }: HoleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const loopRef = useRef<HoleLoop | null>(null)
-  const { overlayMode } = useSleepMode()
+  const { cafeState } = useSleepMode()
   const hidden = useSyncExternalStore(subscribeVisibility, isTabHidden)
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion)
 
@@ -63,12 +64,12 @@ export function HoleCanvas({ variant, speed, speedTarget = 1, paused = false }: 
     loopRef.current?.update({
       variant: getHoleVariant(variant),
       speed,
-      speedTarget,
-      // The clubhouse overlay keeps the menu up, so the hole keeps turning.
-      paused: paused || hidden || (overlayMode !== 'none' && overlayMode !== 'clubhouse'),
+      // A cafe state never stops the hole: it eases to the state's slower speed.
+      speedTarget: speedTarget * CAFE_STATE_HOLE_SPEED[cafeState],
+      paused: paused || hidden,
       reducedMotion,
     })
-  }, [variant, speed, speedTarget, paused, hidden, overlayMode, reducedMotion])
+  }, [variant, speed, speedTarget, paused, hidden, cafeState, reducedMotion])
 
   return (
     <canvas

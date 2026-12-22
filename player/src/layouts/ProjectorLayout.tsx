@@ -9,6 +9,7 @@ import { RabbitHoleLayout } from '../rabbitHole/RabbitHoleLayout'
 import { HoleCanvas } from '../rabbitHole/HoleCanvas'
 import { HoleEvent } from '../rabbitHole/HoleEvent'
 import { ClubhouseNotice } from '../rabbitHole/ClubhouseNotice'
+import { CafeStatus } from '../rabbitHole/CafeStatus'
 import { GulpHic } from '../rabbitHole/GulpHic'
 import { useRabbitHole } from '../rabbitHole/useRabbitHole'
 import { FeaturedLayout } from '../featured/FeaturedLayout'
@@ -26,7 +27,7 @@ export function ProjectorLayout({ document }: ProjectorLayoutProps) {
   const { search } = useLocation()
 
   useSleepModeControls()
-  const { isClubhouseMode: clubhouseChosen, overlayMode } = useSleepMode()
+  const { isClubhouseMode: clubhouseChosen, overlayMode, cafeState } = useSleepMode()
   const beforeCafeOpens = useBeforeCafeOpens()
   // Before the café opens the clubhouse notice is the default; any overlay staff choose wins.
   const isClubhouseMode = clubhouseChosen || (overlayMode === 'none' && beforeCafeOpens)
@@ -43,7 +44,8 @@ export function ProjectorLayout({ document }: ProjectorLayoutProps) {
           }
           holeEvent={<HoleEvent variant={rabbitHole.variant} />}
           menuFooter={isClubhouseMode && <ClubhouseNotice />}
-          overlays={<ProjectorOverlays />}
+          status={<CafeStatus cafeState={cafeState} />}
+          cafeState={cafeState}
           stageRef={rabbitHole.stageRef}
           stageClassName={[rabbitHole.gulping && 'gulping', isClubhouseMode && 'clubhouse'].filter(Boolean).join(' ') || undefined}
           hic={<GulpHic />}
