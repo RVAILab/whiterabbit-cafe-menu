@@ -53,7 +53,8 @@ describe('the clubhouse overlay in the rabbit hole', () => {
 
     expect(screen.getByTestId('rabbit-hole-menu')).toBeTruthy()
     expect(screen.getByTestId('rabbit-hole-stage').classList.contains('clubhouse')).toBe(true)
-    expect(screen.getByTestId('rabbit-hole-overlays').childElementCount).toBe(0)
+    expect(screen.getByTestId('rabbit-hole-layer-status').childElementCount).toBe(0)
+    expect(screen.getByTestId('rabbit-hole-stage').dataset.cafeState).toBe('open')
   })
 
   it('toggles off with the 7 key, giving column 3 back to its plates', async () => {

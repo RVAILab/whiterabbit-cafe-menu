@@ -175,6 +175,7 @@ export function SleepModeOverlay() {
         `}
       </style>
       <div
+        data-testid="sleep-mode-overlay"
         style={{
           position: 'fixed',
           inset: 0,

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { cafeStateFor, type CafeState } from '../lib/cafeState'
 
 export type OverlayMode = 'none' | 'sleep' | 'closed' | 'massage' | 'clubhouse'
 
@@ -9,6 +10,8 @@ interface SleepModeContextValue {
   /** The café is closed but the clubhouse is open: the menu stays up with the café hours. */
   isClubhouseMode: boolean
   overlayMode: OverlayMode
+  /** The overlay mode as a cafe state (the rabbit hole stage draws these). */
+  cafeState: CafeState
   toggleSleepMode: () => void
   toggleClosedMode: () => void
   toggleMassageMode: () => void
@@ -87,7 +90,7 @@ export function SleepModeProvider({ children }: SleepModeProviderProps) {
 
   return (
     <SleepModeContext.Provider value={{
-      isSleepMode, isClosedMode, isMassageMode, isClubhouseMode, overlayMode,
+      isSleepMode, isClosedMode, isMassageMode, isClubhouseMode, overlayMode, cafeState: cafeStateFor(overlayMode),
       toggleSleepMode, toggleClosedMode, toggleMassageMode, toggleClubhouseMode,
       setSleepMode, setClosedMode, setMassageMode, setClubhouseMode,
     }}>
