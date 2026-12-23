@@ -27,17 +27,19 @@ document. Run the WR-POS API locally when developing against live menu data.
 The projector shows the rabbit hole when it is selected and fits, and the
 featured wall otherwise (layout `standard` included). It keeps its sleep,
 closed, massage and clubhouse overlays. It polls `GET /api/display-control`
-every two seconds (or `VITE_DISPLAY_CONTROL_URL`) for the desired layout and
-overlay. The last validated desired state, revision, and ETag are cached
-and restored before paint after a restart; cached one-shot screen commands are
+(or `VITE_DISPLAY_CONTROL_URL`) for the desired layout and overlay: every 10
+seconds, every 2 seconds for two minutes after a change, and every 60 seconds
+from midnight to 7am Pacific (`src/lib/displayPoll.ts`). The request carries no
+custom headers, so it needs no CORS preflight. The last validated desired state
+and revision are cached and restored before paint after a restart; cached one-shot screen commands are
 never replayed. Production builds also require an explicit
 `VITE_DISPLAY_CONTROL_URL`. Announcements and secondary-screen content are
 intentionally not part of the v1 projected document.
 
-When either API is hosted on a different origin, its CORS configuration must
+When either API is hosted on a different origin, it must return the player's
+exact allowed origin. The projected-menu API must also
 handle browser preflight requests caused by `If-None-Match`: answer `OPTIONS`,
-allow `GET` and the `If-None-Match` request header, return the player's exact
-allowed origin, and expose the `ETag` response header with
+allow `GET` and the `If-None-Match` request header, and expose the `ETag` response header with
 `Access-Control-Expose-Headers: ETag`.
 
 Local projector keyboard controls remain available:

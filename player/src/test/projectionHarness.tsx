@@ -123,7 +123,7 @@ export function fakeProjectionTimers() {
 
 /**
  * Advance the fake clock by `ms`, flushing the fetches and renders it sets off.
- * Steps one display-control poll (2s) per act: React flushes renders when an
+ * Steps one fast display-control poll (2s) per act: React flushes renders when an
  * act exits, so one long act would apply poll results only at its end.
  */
 export async function advance(ms: number) {

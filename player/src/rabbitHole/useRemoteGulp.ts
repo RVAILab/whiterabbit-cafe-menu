@@ -6,8 +6,12 @@ import type { GulpOptions } from './gulpController'
 /** The last effectCommand id received; persisted like the screen command id. */
 export const DISPLAY_EFFECT_COMMAND_STORAGE_KEY = 'white-rabbit:display-effect-command:v1'
 
-/** Effect commands issued longer ago than this are ignored (SPEC §7.2 trigger 3). */
-export const EFFECT_COMMAND_MAX_AGE_MS = 30_000
+/**
+ * Effect commands issued longer ago than this are ignored (SPEC §7.2 trigger 3).
+ * It must outlast the slowest display-control poll (lib/displayPoll), or a gulp
+ * sent overnight would be dropped unseen; displayPoll.test.ts holds the two together.
+ */
+export const EFFECT_COMMAND_MAX_AGE_MS = 120_000
 
 interface UseRemoteGulpOptions {
   /** `useGulp().gulp` (stable identity). */
@@ -22,7 +26,7 @@ interface UseRemoteGulpOptions {
  *
  * - Receipt is recorded (memory + localStorage) before dispatch, so a reload
  *   mid-gulp or a re-delivered snapshot never replays it.
- * - A command issued more than 30s ago (or with an unparseable issuedAt) is
+ * - A command issued more than two minutes ago (or with an unparseable issuedAt) is
  *   recorded and ignored.
  * - Every command is consumed on receipt. If the gulp is refused (standard
  *   layout, menu not loaded yet, overlay, calibrating, reduced motion, 60s gap,

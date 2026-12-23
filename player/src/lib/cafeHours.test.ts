@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beforeCafeOpens, cafeHeadline } from './cafeHours'
+import { beforeCafeOpens, cafeHeadline, isOvernight } from './cafeHours'
 
 // Instants in Pacific time (PDT, UTC−7 in October), whatever zone runs the
 // tests. Oct 12 2026 is a Monday.
@@ -41,5 +41,14 @@ describe('beforeCafeOpens', () => {
   it('reads Pacific time, not the machine zone: 9am PDT is 16:00 UTC', () => {
     expect(beforeCafeOpens(new Date('2026-10-12T16:00:00Z'))).toBe(true)
     expect(beforeCafeOpens(new Date('2026-10-12T17:00:00Z'))).toBe(false)
+  })
+})
+
+describe('isOvernight', () => {
+  it('is midnight until 7am Pacific', () => {
+    expect(isOvernight(at(12, 0, 0))).toBe(true)
+    expect(isOvernight(at(12, 6, 59))).toBe(true)
+    expect(isOvernight(at(12, 7, 0))).toBe(false)
+    expect(isOvernight(at(12, 23, 59))).toBe(false)
   })
 })
