@@ -16,8 +16,8 @@ import { DISPLAY_EFFECT_COMMAND_STORAGE_KEY } from '../rabbitHole/useRemoteGulp'
 /* Scheduled and remote gulps at the route seam, under fake timers. */
 
 const MINUTE = 60_000
-const POLL_MS = 2_000
-// Each simulated 15 minutes is ~450 display-control polls.
+const POLL_MS = 10_000
+// Each simulated 15 minutes is ~90 display-control polls.
 vi.setConfig({ testTimeout: 30_000 })
 
 let server: ProjectionServer
@@ -142,7 +142,7 @@ describe('scheduled gulps', () => {
     expect(gulpCount()).toBe(1)
   })
 
-  // The rest use a 3-minute interval: each simulated minute costs 30 display-control polls.
+  // The rest use a 3-minute interval: each simulated minute costs 6 display-control polls.
   it('jitters by up to −2 minutes', async () => {
     vi.mocked(Math.random).mockReturnValue(0)
     server.displayControl = rabbitHole({ intervalMinutes: 3 })
@@ -281,18 +281,18 @@ describe('remote gulps (effectCommand)', () => {
     expect(gulpCount()).toBe(2)
   })
 
-  it('ignores a command issued more than 30s ago', async () => {
+  it('ignores a command issued more than two minutes ago', async () => {
     await boot()
-    server.displayControl = rabbitHole({}, effect('fx-old', 31_000))
+    server.displayControl = rabbitHole({}, effect('fx-old', 121_000))
     await advance(POLL_MS)
     await advance(MINUTE)
     expect(gulpCount()).toBe(0)
   })
 
-  it('accepts a command issued 29s ago', async () => {
+  it('accepts a command that waited out a slow overnight poll', async () => {
     await boot()
-    server.displayControl = rabbitHole({}, effect('fx-recent', 27_000))
-    await advance(POLL_MS) // 29s old on receipt
+    server.displayControl = rabbitHole({}, effect('fx-recent', 80_000))
+    await advance(POLL_MS) // 82 to 90s old on receipt
     expect(gulpCount()).toBe(1)
   })
 
@@ -303,7 +303,7 @@ describe('remote gulps (effectCommand)', () => {
     expect(gulpCount()).toBe(1)
     await advance(5_000)
 
-    // Restart within the 30s window; the cached snapshot is lost, so the first
+    // Restart while the command is still fresh; the cached snapshot is lost, so the first
     // poll re-delivers the same revision with the same effect command.
     cleanup()
     storage.delete(DISPLAY_CONTROL_STORAGE_KEY)

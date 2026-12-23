@@ -10,6 +10,7 @@ import {
   type DisplayControlExtras,
   type DisplayControlSnapshot,
 } from '../lib/displayControl'
+import { displayPollDelayMs, DISPLAY_REQUEST_TIMEOUT_MS } from '../lib/displayPoll'
 import { commandReceipts, readStoredJson, removeStorage, writeStoredJson } from '../lib/storage'
 
 function configuredDisplayControlUrl(): string {
@@ -20,8 +21,6 @@ function configuredDisplayControlUrl(): string {
 }
 
 const DEFAULT_DISPLAY_CONTROL_URL = configuredDisplayControlUrl()
-const DEFAULT_POLL_INTERVAL_MS = 2_000
-const REQUEST_TIMEOUT_MS = 5_000
 
 /** The schema version the player asks for; WR-POS serves v1 to requests without it. */
 export const DISPLAY_CONTROL_SCHEMA_VERSION = 2
@@ -36,7 +35,6 @@ export const DISPLAY_CONTROL_STORAGE_KEY = 'white-rabbit:display-control:v1'
 
 interface StoredDisplayControl {
   snapshot: DisplayControlSnapshot
-  etag: string | null
 }
 
 function restoreDisplayControl(): StoredDisplayControl | null {
@@ -47,24 +45,19 @@ function restoreDisplayControl(): StoredDisplayControl | null {
     if (
       typeof value !== 'object'
       || !('snapshot' in value)
-      || !('etag' in value)
-      || (value.etag !== null && typeof value.etag !== 'string')
     ) {
       throw new Error('Invalid stored display control')
     }
 
-    return {
-      snapshot: parseDisplayControlSnapshot(value.snapshot),
-      etag: value.etag,
-    }
+    return { snapshot: parseDisplayControlSnapshot(value.snapshot) }
   } catch {
     removeStorage(DISPLAY_CONTROL_STORAGE_KEY)
     return null
   }
 }
 
-function persistDisplayControl(snapshot: DisplayControlSnapshot, etag: string | null) {
-  writeStoredJson(DISPLAY_CONTROL_STORAGE_KEY, { snapshot, etag } satisfies StoredDisplayControl)
+function persistDisplayControl(snapshot: DisplayControlSnapshot) {
+  writeStoredJson(DISPLAY_CONTROL_STORAGE_KEY, { snapshot } satisfies StoredDisplayControl)
 }
 
 /** Extras restored from cache never carry the one-shot effect command. */
@@ -82,10 +75,12 @@ function cachedExtras(cache: StoredDisplayControl | null): DisplayControlExtras 
  * - `effectCommand`: the latest snapshot's effect command, or null. Never
  *   restored from cache, but NOT deduped here: consumers dedupe by `id`.
  * - `calibration`: the server calibration, or null (v1 / none saved).
+ *
+ * The rate comes from `displayPollDelayMs`; `pollIntervalMs` fixes it (0 = once).
  */
 export function useDisplayControl(
   url = DEFAULT_DISPLAY_CONTROL_URL,
-  pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+  pollIntervalMs?: number,
 ): DisplayControlExtras {
   const [initialCache] = useState(restoreDisplayControl)
   const [extras, setExtras] = useState(() => cachedExtras(initialCache))
@@ -153,7 +148,8 @@ export function useDisplayControl(
     let retryAfterFlight = false
     let pollTimer: number | undefined
     let controller: AbortController | null = null
-    let etag = initialCache?.etag ?? null
+    let lastChangeAt: number | null = null
+    let lastPollFailed = false
     let latestRevision = initialCache?.snapshot.revision ?? -1
     const screenCommands = commandReceipts(
       DISPLAY_SCREEN_COMMAND_STORAGE_KEY,
@@ -168,6 +164,7 @@ export function useDisplayControl(
     const applySnapshot = (snapshot: DisplayControlSnapshot) => {
       if (snapshot.revision <= latestRevision) return
       latestRevision = snapshot.revision
+      lastChangeAt = Date.now()
 
       applyDesired(snapshot)
       setExtras(displayControlExtras(snapshot))
@@ -199,8 +196,10 @@ export function useDisplayControl(
 
     const scheduleNextPoll = () => {
       clearPollTimer()
-      if (!disposed && pollIntervalMs > 0) {
-        pollTimer = window.setTimeout(fetchDisplayControl, pollIntervalMs)
+      const delay = pollIntervalMs
+        ?? displayPollDelayMs({ now: Date.now(), lastChangeAt, failed: lastPollFailed })
+      if (!disposed && delay > 0) {
+        pollTimer = window.setTimeout(fetchDisplayControl, delay)
       }
     }
 
@@ -214,30 +213,30 @@ export function useDisplayControl(
       const abortTimer = window.setTimeout(() => {
         timedOut = true
         requestController.abort()
-      }, REQUEST_TIMEOUT_MS)
+      }, DISPLAY_REQUEST_TIMEOUT_MS)
 
       try {
-        const headers: HeadersInit = {}
-        if (etag) headers['If-None-Match'] = etag
+        // No custom headers. If-None-Match made this cross-origin GET send a
+        // CORS preflight before every poll: Chromium never reuses a cached
+        // preflight for it, whatever Access-Control-Max-Age says. The body is
+        // small, and an unchanged revision is ignored below.
         const response = await fetch(withSchemaVersion(url), {
           cache: 'no-store',
-          headers,
           signal: requestController.signal,
         })
 
-        if (response.status === 304) return
         if (!response.ok) throw new Error(`Display control request failed (${response.status})`)
 
         const snapshot = parseDisplayControlSnapshot(await response.json())
-        const responseEtag = response.headers.get('ETag') ?? null
+        lastPollFailed = false
         if (!disposed && snapshot.revision > latestRevision) {
-          persistDisplayControl(snapshot, responseEtag)
-          etag = responseEtag
+          persistDisplayControl(snapshot)
           applySnapshot(snapshot)
         }
       } catch (error) {
         if (disposed) return
         if (error instanceof DOMException && error.name === 'AbortError' && !timedOut) return
+        lastPollFailed = true
         console.warn(
           timedOut
             ? 'Display control request timed out; retaining current display state'

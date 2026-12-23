@@ -8,6 +8,8 @@ export const CAFE_HOURS = 'Mon–Fri 10am–6pm · Sat 10am–5pm'
 export const CLUBHOUSE_HOURS = 'Mon–Fri 9am–6pm · Sat 10am–5pm'
 
 const CAFE_OPENS_HOUR = 10
+/** Overnight ends well before the clubhouse opens at 9; midnight is after nearly every evening event. */
+const OVERNIGHT_ENDS_HOUR = 7
 const CAFE_TIME_ZONE = 'America/Los_Angeles'
 
 const cafeClockFormat = new Intl.DateTimeFormat('en-US', {
@@ -28,6 +30,11 @@ function cafeClock(now: Date): { day: number; hour: number } {
 /** True before 10am Pacific, any day: the projector shows the clubhouse notice unless staff chose an overlay. */
 export function beforeCafeOpens(now: Date): boolean {
   return cafeClock(now).hour < CAFE_OPENS_HOUR
+}
+
+/** Midnight to 7am Pacific, any day: the building is empty, so the player may check for changes less often. */
+export function isOvernight(now: Date): boolean {
+  return cafeClock(now).hour < OVERNIGHT_ENDS_HOUR
 }
 
 /**

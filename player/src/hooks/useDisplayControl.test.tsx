@@ -71,7 +71,8 @@ function response(
 
 const captured: { extras: DisplayControlExtras | null } = { extras: null }
 
-function Harness({ interval = 2_000 }: { interval?: number }) {
+/** Without `interval` the hook sets its own rate (lib/displayPoll). */
+function Harness({ interval }: { interval?: number }) {
   const extras = useDisplayControl('/display-control', interval)
   useEffect(() => { captured.extras = extras })
   return null
@@ -131,12 +132,12 @@ afterEach(() => {
 })
 
 describe('useDisplayControl', () => {
-  it('fetches immediately, applies desired state, then polls non-overlapping with ETag', async () => {
+  it('fetches immediately, applies desired state, then polls non-overlapping without a preflight', async () => {
     let resolveFirst!: (value: Response) => void
     const firstRequest = new Promise<Response>((resolve) => { resolveFirst = resolve })
     const fetchMock = vi.fn()
       .mockReturnValueOnce(firstRequest)
-      .mockResolvedValueOnce(response(null, { status: 304 }))
+      .mockResolvedValueOnce(response(snapshot(1), { etag: '"control-1"' }))
     vi.stubGlobal('fetch', fetchMock)
 
     render(<Harness interval={1_000} />)
@@ -151,10 +152,9 @@ describe('useDisplayControl', () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(1_000))
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[1]?.[1]).toEqual(expect.objectContaining({
-      cache: 'no-store',
-      headers: { 'If-None-Match': '"control-1"' },
-    }))
+    // Any custom header, If-None-Match included, costs an OPTIONS request per poll.
+    for (const [, init] of fetchMock.mock.calls) expect(init).not.toHaveProperty('headers')
+    expect(handlers.setSleepMode).toHaveBeenCalledTimes(1)
   })
 
   it('retains state through malformed responses and outages, then recovers', async () => {
@@ -271,7 +271,7 @@ describe('useDisplayControl', () => {
     expect(handlers.showScreen).toHaveBeenCalledTimes(1)
   })
 
-  it('persists a validated snapshot and restores desired state and ETag on restart', async () => {
+  it('persists a validated snapshot and restores desired state on restart, from a cache the last build wrote', async () => {
     const cachedSnapshot = snapshot(7, {
       desired: { overlay: 'closed', visualization: 'geometric', visualizationMode: 'background' },
       screenCommand: {
@@ -284,7 +284,7 @@ describe('useDisplayControl', () => {
       snapshot: cachedSnapshot,
       etag: '"control-7"',
     }))
-    const fetchMock = vi.fn().mockResolvedValue(response(null, { status: 304 }))
+    const fetchMock = vi.fn().mockResolvedValue(response(cachedSnapshot))
     vi.stubGlobal('fetch', fetchMock)
 
     render(<Harness />)
@@ -294,8 +294,8 @@ describe('useDisplayControl', () => {
     expect(handlers.setFullscreen).toHaveBeenCalledWith(false)
     expect(handlers.showScreen).not.toHaveBeenCalled()
     await flushRequest()
-    expect(fetchMock).toHaveBeenCalledWith('/display-control?schemaVersion=2', expect.objectContaining({
-      headers: { 'If-None-Match': '"control-7"' },
+    expect(fetchMock).toHaveBeenCalledWith('/display-control?schemaVersion=2', expect.not.objectContaining({
+      headers: expect.anything(),
     }))
   })
 
@@ -313,7 +313,6 @@ describe('useDisplayControl', () => {
     await flushRequest()
     expect(JSON.parse(localStorage.getItem(DISPLAY_CONTROL_STORAGE_KEY)!)).toEqual({
       snapshot: snapshot(3, { screenCommand: command }),
-      etag: '"control-3"',
     })
     expect(handlers.showScreen).toHaveBeenCalledTimes(1)
 
@@ -370,12 +369,12 @@ describe('useDisplayControl', () => {
     expect(handlers.setVisualization).toHaveBeenLastCalledWith('bubbles')
   })
 
-  it('restores a cached v2 snapshot, but never its effect command, and keeps the ETag', async () => {
+  it('restores a cached v2 snapshot, but never its effect command', async () => {
     localStorage.setItem(DISPLAY_CONTROL_STORAGE_KEY, JSON.stringify({
       snapshot: snapshotV2(5),
       etag: '"control-5"',
     }))
-    const fetchMock = vi.fn().mockResolvedValue(response(null, { status: 304 }))
+    const fetchMock = vi.fn().mockResolvedValue(response(snapshotV2(5)))
     vi.stubGlobal('fetch', fetchMock)
 
     render(<Harness />)
@@ -385,8 +384,8 @@ describe('useDisplayControl', () => {
     expect(captured.extras?.effectCommand).toBeNull()
 
     await flushRequest()
-    expect(fetchMock).toHaveBeenCalledWith('/display-control?schemaVersion=2', expect.objectContaining({
-      headers: { 'If-None-Match': '"control-5"' },
+    expect(fetchMock).toHaveBeenCalledWith('/display-control?schemaVersion=2', expect.not.objectContaining({
+      headers: expect.anything(),
     }))
     expect(captured.extras?.layout).toBe('rabbit-hole')
   })
@@ -399,7 +398,6 @@ describe('useDisplayControl', () => {
 
     expect(JSON.parse(localStorage.getItem(DISPLAY_CONTROL_STORAGE_KEY)!)).toEqual({
       snapshot: snapshotV2(3),
-      etag: '"control-3"',
     })
   })
 
@@ -417,5 +415,55 @@ describe('useDisplayControl', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(captured.extras?.layout).toBe('rabbit-hole')
     expect(handlers.setVisualization).toHaveBeenCalledTimes(calls)
+  })
+
+  describe('at its own rate', () => {
+    const boot = async (at: string, reply: () => unknown) => {
+      vi.setSystemTime(new Date(at))
+      const fetchMock = vi.fn(async () => response(reply()))
+      vi.stubGlobal('fetch', fetchMock)
+      render(<Harness />)
+      await flushRequest()
+      return fetchMock
+    }
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    /** Polls in a minute, once the fast window after the first snapshot has passed. */
+    const restingPollsPerMinute = async (fetchMock: { mock: { calls: unknown[] } }) => {
+      await advance(4 * 60_000)
+      const before = fetchMock.mock.calls.length
+      await advance(60_000)
+      return fetchMock.mock.calls.length - before
+    }
+
+    it('rests at 6 polls a minute by day and 1 overnight', async () => {
+      expect(await restingPollsPerMinute(await boot('2026-10-12T20:00:00Z', () => snapshot(1)))).toBe(6)
+      cleanup()
+      localStorage.clear()
+      expect(await restingPollsPerMinute(await boot('2026-10-12T10:00:00Z', () => snapshot(1)))).toBe(1)
+    })
+
+    it('shows the first change within 10s and the next ones within 2s', async () => {
+      let revision = 1
+      const fetchMock = await boot('2026-10-12T20:00:00Z', () => snapshot(revision))
+      await restingPollsPerMinute(fetchMock)
+      handlers.setVisualization.mockClear()
+
+      revision = 2
+      await advance(10_000)
+      expect(handlers.setVisualization).toHaveBeenCalledTimes(1)
+      revision = 3
+      await advance(2_000)
+      expect(handlers.setVisualization).toHaveBeenCalledTimes(2)
+    })
+
+    it('still delivers a one-shot screen command sent overnight', async () => {
+      let current = snapshot(1)
+      const fetchMock = await boot('2026-10-12T10:00:00Z', () => current)
+      await restingPollsPerMinute(fetchMock)
+
+      current = snapshot(2, { screenCommand: { id: 'night', value: 'a', issuedAt: '2026-10-12T10:05:00.000Z' } })
+      await advance(60_000)
+      expect(handlers.showScreen).toHaveBeenCalledTimes(1)
+    })
   })
 })
