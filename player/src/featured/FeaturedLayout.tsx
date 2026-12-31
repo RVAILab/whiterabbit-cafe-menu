@@ -19,10 +19,10 @@ import './featured.css'
 /** Liquid colour of the drawn cup, by drink block index (lead, then the grid). */
 const CUP_COLORS = ['#c49a6c', '#5e4a86', '#c8873a', '#b97a3f', '#3f6fa0']
 
-function imageSrc(imageUrl: string | null | undefined): string | null {
+function pictureUrl(imageUrl: string | null | undefined): URL | null {
   if (!imageUrl) return null
   try {
-    return new URL(imageUrl, DEFAULT_PROJECTED_MENU_URL).href
+    return new URL(imageUrl, DEFAULT_PROJECTED_MENU_URL)
   } catch {
     return null
   }
@@ -32,16 +32,20 @@ const SPIN_SECONDS = 90
 
 /** The 240px picture: the item's photo, else (or if it fails to load) a drawn top-down cup, or a plate for food. */
 function Picture({ item, color, plate = false }: { item: ProjectedMenuItemV2; color?: string; plate?: boolean }) {
-  const src = imageSrc(item.imageUrl)
+  const url = pictureUrl(item.imageUrl)
+  const src = url?.href ?? null
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const animated = useAnimatedImage(src)
   if (src && src !== failedSrc) {
+    // Only the wall's overhead artwork turns. Keep still until we know
+    // the picture doesn't already move on its own.
+    const spin = url?.searchParams.get('art') === '1' && animated === false
     return <img
-        className={animated ? 'ft-pic ft-animated' : 'ft-pic ft-spin'}
+        className={animated ? 'ft-pic ft-animated' : spin ? 'ft-pic ft-spin' : 'ft-pic'}
         src={src}
         alt={item.name}
-        // Each photo starts at its own angle so the cups don't turn in lockstep.
-        style={{ animationDelay: `-${((item.templateId * 0.618) % 1) * SPIN_SECONDS}s` }}
+        // Each cup starts at its own angle so they don't turn in lockstep.
+        style={spin ? { animationDelay: `-${((item.templateId * 0.618) % 1) * SPIN_SECONDS}s` } : undefined}
         onError={() => setFailedSrc(src)}
       />
   }

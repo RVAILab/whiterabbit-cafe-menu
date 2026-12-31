@@ -216,7 +216,7 @@
   font-size: 26px; font-weight: 400; color: #cfc6b2; font-variant-numeric: tabular-nums;
 }
 
-/* The photos turn slowly, one revolution per 90s (SPIN_SECONDS in FeaturedLayout). */
+/* Overhead artwork turns once per 90s (SPIN_SECONDS in FeaturedLayout). */
 .ft-spin { animation: ftSwirl 90s linear infinite; }
 /* An animated WebP moves on its own: no spin, and shown whole (its frames need not be square). */
 .ft-animated { object-fit: contain; }

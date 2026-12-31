@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sampleProjectedMenu } from '../test/fixtures/sampleProjectedMenu'
 import {
@@ -25,6 +25,33 @@ afterEach(() => {
 })
 
 describe('/projection?layout=featured', () => {
+  it('turns only marked still artwork, leaving photos upright and animated WebP to play itself', async () => {
+    const projectedMenu = structuredClone(sampleProjectedMenu)
+    const drinks = projectedMenu.sections.filter(section => section.side === 'drink-me')
+    const [art, photo, animation] = drinks.map(section => section.items[0])
+    art.imageUrl = '/pictures/cup?v=new&art=1'
+    photo.imageUrl = '/pictures/latte?v=new'
+    animation.imageUrl = '/pictures/turntable?art=1'
+    const server = stubProjectionServer({ projectedMenu, displayControl: displayControlV1() })
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      if (!String(input).includes('/pictures/')) return server(input)
+      const header = String(input).includes('turntable') ? 'RIFF....WEBPVP8X....\x02' : 'still'
+      return Promise.resolve(new Response(header))
+    })
+    renderProjection('/projection?layout=featured')
+    const cup = await screen.findByAltText(art.name)
+    await waitFor(() => {
+      expect(cup.classList.contains('ft-spin')).toBe(true)
+      expect(screen.getByAltText(animation.name).className).toBe('ft-pic ft-animated')
+    })
+    const latte = screen.getByAltText(photo.name)
+    expect(latte.className).toBe('ft-pic')
+    expect(latte.style.animationDelay).toBe('')
+    fireEvent.error(latte)
+    expect(screen.queryByAltText(photo.name)).toBeNull()
+    expect(screen.getByTestId('featured-menu').querySelector('svg.ft-pic')).toBeTruthy()
+  })
+
   it('renders the sample menu on the featured wall', async () => {
     renderProjection('/projection?layout=featured')
 
