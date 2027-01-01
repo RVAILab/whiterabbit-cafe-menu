@@ -8,9 +8,9 @@ export function isAnimatedWebp(bytes: Uint8Array): boolean {
   return ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP' && ascii(bytes, 12, 16) === 'VP8X' && (bytes[20] & 0x02) !== 0
 }
 
-/** Whether the picture at src is an animated WebP: it moves on its own, so the wall doesn't spin it.
+/** Whether the picture is an animated WebP, or null while unknown.
  *  The <img> loads the same URL, so the browser's cache serves this read. */
-export function useAnimatedImage(src: string | null): boolean {
+export function useAnimatedImage(src: string | null): boolean | null {
   const [animated, setAnimated] = useState<{ src: string; yes: boolean } | null>(null)
   useEffect(() => {
     if (!src) return
@@ -18,8 +18,8 @@ export function useAnimatedImage(src: string | null): boolean {
     fetch(src)
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .then((buf) => { if (live && buf) setAnimated({ src, yes: isAnimatedWebp(new Uint8Array(buf, 0, Math.min(32, buf.byteLength))) }) })
-      .catch(() => {}) // the picture's own onError handles a dead link; a failed check just keeps the spin
+      .catch(() => {}) // Leave it upright. The picture's onError handles a dead link.
     return () => { live = false }
   }, [src])
-  return animated?.src === src && animated.yes
+  return animated?.src === src ? animated.yes : null
 }
