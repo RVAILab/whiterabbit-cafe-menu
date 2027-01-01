@@ -12,9 +12,10 @@ import { Stage, StageLayer } from '../rabbitHole/Stage'
 import { useAnimatedImage } from './animatedImage'
 import { formatClock } from './clock'
 import { FeaturedBackdrop } from './FeaturedBackdrop'
-import { itemPrice, planFeatured, planShowcase, type FeaturedBlock, type ShowcaseCard } from './planFeatured'
+import { itemPrice, planFeatured, planMixed, planShowcase, type DrinkSide, type FeaturedBlock, type ShowcaseCard } from './planFeatured'
 import '../rabbitHole/rabbitHole.css'
 import './featured.css'
+import './mixed.css'
 
 /** Liquid colour of the drawn cup, by drink block index (lead, then the grid). */
 const CUP_COLORS = ['#c49a6c', '#5e4a86', '#c8873a', '#b97a3f', '#3f6fa0']
@@ -118,12 +119,48 @@ function GridBlock({ block, color }: { block: FeaturedBlock; color: string }) {
   )
 }
 
+function DrinkPair({ side }: { side: DrinkSide }) {
+  const { label, featured, columns } = side
+  if (!featured && !columns.some(column => column.length)) return null
+  return (
+    <section className={`ft-pair ft-dim ${label === 'Bar' ? 'ft-bar' : 'ft-cafe'}`} aria-label={label} data-ft-box>
+      <div className="ft-lead-head">
+        {featured && <Picture key={featured.id} item={featured} color={CUP_COLORS[label === 'Bar' ? 1 : 0]} />}
+        <div className="ft-lead-title">
+          <h2 className="ft-lbl">{label}</h2>
+          {featured && <Hero item={featured} />}
+        </div>
+      </div>
+      <div className="ft-lead-list">
+        {columns.map((column, index) => (
+          <div key={index} className="ft-pair-column">
+            {column.map(block => (
+              <section key={block.id} className="ft-block" aria-label={block.label}>
+                <h3 className="ft-lbl">{block.label}</h3>
+                {block.items.map(item => (
+                  <div key={item.id}>
+                    <Line item={item} />
+                    {block.showDescriptions && item.description && (
+                      <div className="ft-desc">{item.description.replace(/^W\//i, '')}</div>
+                    )}
+                  </div>
+                ))}
+              </section>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function FoodCapsule({ blocks }: { blocks: FeaturedBlock[] }) {
+  const picture = blocks[0].picture ?? blocks[0].featured
   return (
     <section className="ft-food" aria-label="Food" data-ft-box>
-      {blocks.map((block) => (
+      {blocks.map((block, index) => (
         <div key={block.id} className="ft-food-section ft-dim">
-          {block.featured && <Picture key={block.featured.id} item={block.featured} plate />}
+          {index === 0 && picture && <Picture key={picture.id} item={picture} plate />}
           <div className="ft-lbl">{block.label}</div>
           {block.featured && <Hero item={block.featured} />}
           {block.items.map((item) => <Line key={item.id} item={item} />)}
@@ -215,8 +252,8 @@ const FooterStrip = () => (
 
 /** Drink text scales auto-fit tries, largest first. Above 0.88 names wrap in these columns. */
 const FIT_SCALES = [0.88, 0.82, 0.76, 0.7] as const
-/** The food capsule fits on its own scale, so a long food list never shrinks the drinks; it may go a little smaller. */
-const FOOD_FIT_SCALES = [1, 0.94, 0.88, 0.82, 0.76, 0.7] as const
+/** The mixed columns and food have room to start at full size. Food still fits independently. */
+const FULL_FIT_SCALES = [1, 0.94, ...FIT_SCALES] as const
 
 /**
  * Auto-fit: after each layout (and once web fonts load), shrink the text until
@@ -237,14 +274,14 @@ function useOverflowCheck(content: unknown) {
       const drinks = fitBaseSize((scale) => {
         menu.style.setProperty('--ft-s', String(scale))
         return boxes.map(measure)
-      }, FIT_SCALES)
+      }, menu.classList.contains('ft-mixed-menu') ? FULL_FIT_SCALES : FIT_SCALES)
       menu.style.setProperty('--ft-s', String(drinks.fs))
       food?.style.removeProperty('--ft-s')
       const foodFit = food
         ? fitBaseSize((scale) => {
           food.style.setProperty('--ft-s', String(scale))
           return [measure(food)]
-        }, FOOD_FIT_SCALES)
+          }, FULL_FIT_SCALES)
         : { fits: true, fs: 1 }
       food?.style.setProperty('--ft-s', String(foodFit.fs))
       if (drinks.fits && foodFit.fits) return
@@ -278,12 +315,17 @@ export interface FeaturedLayoutProps {
  * "What's next" tilted under it (or the clubhouse notice in its place), the next four in a 2×2 grid, food in a capsule on the right.
  */
 export function FeaturedLayout({ document, calibration, footer, overlays, stageClassName }: FeaturedLayoutProps) {
-  const plan = useMemo(() => planFeatured(document), [document])
-  const showcase = useMemo(() => planShowcase(document), [document])
   const hasFooter = Boolean(footer)
-  const fitContent = useMemo(() => ({ plan, showcase, hasFooter }), [plan, showcase, hasFooter])
-  const menuRef = useOverflowCheck(fitContent)
-  const [lead, ...grid] = plan.drinks
+  const content = useMemo(() => {
+    const mixed = planMixed(document)
+    const { drinks, food } = mixed ? { drinks: [], food: mixed.food } : planFeatured(document)
+    return { mixed, drinks, food, showcase: planShowcase(document), hasFooter }
+  }, [document, hasFooter])
+  const { mixed, food, showcase, drinks: [lead, ...grid] } = content
+  const empty = mixed && !food.length && [mixed.cafe, mixed.bar].every(
+    side => !side.featured && side.columns.every(column => !column.length),
+  )
+  const menuRef = useOverflowCheck(content)
 
   return (
     <PinnedSurface
@@ -298,15 +340,20 @@ export function FeaturedLayout({ document, calibration, footer, overlays, stageC
         />
       )}
     >
-      <Stage className={['ft-stage', stageClassName].filter(Boolean).join(' ')}>
+      <Stage className={['ft-stage', mixed && 'ft-mixed', stageClassName].filter(Boolean).join(' ')}>
         <StageLayer layer="background">
           <FeaturedBackdrop />
         </StageLayer>
         {/* The clubhouse notice takes What's next's place under the lead block. */}
-        <StageLayer layer="hole-event">{!hasFooter && !showcase && <WhatsNext />}</StageLayer>
+        <StageLayer layer="hole-event">{!hasFooter && !showcase && !empty && <WhatsNext />}</StageLayer>
         <StageLayer layer="menu">
-          <div ref={menuRef} className="ft-menu" data-testid="featured-menu">
-            {showcase ? <Showcase title={showcase.title} drinks={showcase.drinks} bar={showcase.bar} footer={footer} /> : <>
+          <div ref={menuRef} className={mixed ? 'ft-menu ft-mixed-menu' : 'ft-menu'} data-testid="featured-menu">
+            {mixed ? <>
+              {empty && <div className="ft-empty ft-dim">Please ask at the counter for today’s menu.</div>}
+              <DrinkPair side={mixed.cafe} />
+              <DrinkPair side={mixed.bar} />
+              {footer && <div className="ft-left ft-mixed-notice">{footer}</div>}
+            </> : showcase ? <Showcase title={showcase.title} drinks={showcase.drinks} bar={showcase.bar} footer={footer} /> : <>
             <div className={hasFooter ? 'ft-left with-footer' : 'ft-left'}>
               {lead && <LeadBlock block={lead} />}
               {footer}
@@ -322,7 +369,7 @@ export function FeaturedLayout({ document, calibration, footer, overlays, stageC
               ))}
             </div>
             </>}
-            {plan.food.length > 0 && <FoodCapsule blocks={plan.food} />}
+            {food.length > 0 && <FoodCapsule blocks={food} />}
             <FooterStrip />
           </div>
         </StageLayer>

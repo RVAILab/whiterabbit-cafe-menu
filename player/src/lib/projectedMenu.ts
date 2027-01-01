@@ -83,6 +83,11 @@ export interface ProjectedMenuDocumentV2 {
 
 export type ProjectedMenuDocument = ProjectedMenuDocumentV1 | ProjectedMenuDocumentV2
 
+/** The stable id assigned by Works when creating the named “Café + Bar” menu. */
+export function isCafeBarMenu(menu: unknown): boolean {
+  return isRecord(menu) && menu.id === 'cafe-bar' && isNonEmptyString(menu.name) && !menu.showcase
+}
+
 /** Every side WR-POS may send, in wall order; any other value is rejected. */
 const SIDES: readonly MetaCategory[] = ['drink-me', 'eat-me', 'bar']
 
@@ -189,7 +194,8 @@ export function parseProjectedMenuDocument(value: unknown): ProjectedMenuDocumen
     || !Array.isArray(value.sections)
     || !value.sections.every(isVersionedSection)
     || !hasUniqueSectionIds(value.sections)
-    || !hasAtLeastOneMenuItem(value.sections)
+    // A deliberately empty Café + Bar menu has its own counter notice.
+    || (!hasAtLeastOneMenuItem(value.sections) && !(value.schemaVersion === 2 && isCafeBarMenu(value.menu)))
   ) {
     throw new Error('Projected menu response does not match schema version 1 or 2')
   }

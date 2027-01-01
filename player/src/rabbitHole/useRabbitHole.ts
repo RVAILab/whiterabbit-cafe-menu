@@ -4,7 +4,7 @@ import { useCalibrationControls } from '../hooks/useCalibrationControls'
 import type { DisplayControlExtras } from '../lib/displayControl'
 import { resolveEffectiveLayout } from '../lib/effectiveLayout'
 import { resolveHoleSettings } from '../lib/holeSettings'
-import type { ProjectedMenuDocument, ProjectedMenuDocumentV2 } from '../lib/projectedMenu'
+import { isCafeBarMenu, type ProjectedMenuDocument, type ProjectedMenuDocumentV2 } from '../lib/projectedMenu'
 import { resolveGulpSchedule } from './gulpSchedule'
 import type { HoleVariantId } from './holeVariants'
 import { useDevHoleVariantKeys } from './useDevHoleVariantKeys'
@@ -49,7 +49,10 @@ export interface RabbitHole {
  * inert while the featured layout shows.
  */
 export function useRabbitHole({ document, search, displayControl }: UseRabbitHoleOptions): RabbitHole {
-  const layout = resolveEffectiveLayout({ search, desiredLayout: displayControl.layout })
+  // The five columns must stay together even when a shorter menu would fit the hole.
+  const layout = document?.schemaVersion === 2 && isCafeBarMenu(document.menu)
+    ? 'featured'
+    : resolveEffectiveLayout({ search, desiredLayout: displayControl.layout })
   const fit = useRabbitHoleFallback(document)
   const active = layout === 'rabbit-hole' && !!document && !fit.fellBack
   // Featured is every other case (standard, featured, a rabbit hole that does not fit); it needs v2 sections (side, position).
@@ -63,7 +66,7 @@ export function useRabbitHole({ document, search, displayControl }: UseRabbitHol
   const gulp = useGulp({ enabled: active, stageRef })
   const shownDocument = useMenuChangeGulp({
     document,
-    enabled: layout === 'rabbit-hole' && !fit.fellBack && displayControl.rabbitHole?.gulp.onMenuChange !== false,
+    enabled: active && displayControl.rabbitHole?.gulp.onMenuChange !== false,
     gulp,
   })
   useGulpSchedule({
