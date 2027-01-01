@@ -11,7 +11,7 @@ interface PinnedSurfaceProps {
   corners?: Corners | null
   /** The stage. */
   children: ReactNode
-  /** Viewport-space overlays (sleep / closed / massage) above the pin, unwarped. */
+  /** Viewport-space overlays above the pin, unwarped (the featured layout's sleep / closed / massage). */
   overlays?: ReactNode
   /** Viewport-space content drawn above the pin, unwarped (calibration handles). */
   viewport?: ReactNode

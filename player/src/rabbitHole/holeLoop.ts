@@ -9,7 +9,7 @@ import type { HoleVariant } from './holeVariants'
  * - `variant`       which registered variant draws (switching keeps the phase)
  * - `speed`         config speed (`?speed=` / display control), 1 = prototype
  * - `speedTarget`   multiplier the loop eases toward (gulp: 5, then back to 1)
- * - `paused`        stop drawing (overlay, hidden tab, calibration…)
+ * - `paused`        stop drawing (hidden tab, calibration…)
  * - `reducedMotion` phase frozen: one static frame, no loop
  *
  * The loop's state is mirrored on the canvas as `data-hole-state`

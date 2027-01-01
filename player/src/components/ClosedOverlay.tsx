@@ -41,6 +41,7 @@ export function ClosedOverlay() {
         `}
       </style>
       <div
+        data-testid="closed-overlay"
         style={{
           position: 'fixed',
           inset: 0,

@@ -174,11 +174,11 @@ describe('projection calibration', () => {
 
   it('owns the keyboard while calibrating: other projector shortcuts do not fire', async () => {
     await bootProjection('/projection?layout=rabbit-hole&calibrate=1')
-    const overlays = screen.getByTestId('rabbit-hole-overlays')
+    const status = screen.getByTestId('rabbit-hole-layer-status')
 
     for (const key of ['0', '8', '9']) press(key)
 
-    expect(overlays.childElementCount).toBe(0)
+    expect(status.childElementCount).toBe(0)
     expect(screen.getByTestId('calibration-grid')).toBeTruthy()
   })
 

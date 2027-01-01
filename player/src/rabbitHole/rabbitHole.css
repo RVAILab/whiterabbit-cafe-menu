@@ -73,6 +73,7 @@
 .rh-layer-menu { z-index: 2; }
 .rh-layer-hic { z-index: 3; }
 .rh-layer-hud { z-index: 4; }
+.rh-layer-status { z-index: 5; }
 .rh-layer-calibration-grid { z-index: 6; }
 
 /* Hole variant canvas: backing store and box both at stage resolution. */
@@ -186,8 +187,51 @@
   white-space: nowrap;
 }
 
-/* Viewport-space content (calibration handles, help card): outside the pin. */
-/* Overlays live in viewport space, outside the pin (see RabbitHoleLayout). */
+/* Cafe state card (away, closed, closed for days): a plate centred on the
+   menu zone, in the status layer above the menu. */
+.rh-status {
+  position: absolute;
+  left: 600px;
+  top: 150px;
+  right: 48px;
+  bottom: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rh-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 960px;
+  box-sizing: border-box;
+  padding: 56px 64px 60px;
+  /* The plate over black: it sits on the menu, which would show through. */
+  background: linear-gradient(var(--wr-plate), var(--wr-plate)), var(--wr-black);
+  border: 3px solid var(--wr-plate-line);
+  border-radius: 26px;
+  text-align: center;
+}
+.rh-status-title {
+  font-weight: 700;
+  font-size: 72px;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.rh-status-subtitle {
+  font-weight: 300;
+  font-size: 32px;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Viewport-space content (calibration handles, help card): outside the pin.
+   The featured layout's overlays live here too (see PinnedSurface). */
 .rh-overlays { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .rh-overlays > * { pointer-events: auto; }
 .rh-viewport { position: absolute; inset: 0; z-index: 10; pointer-events: none; }

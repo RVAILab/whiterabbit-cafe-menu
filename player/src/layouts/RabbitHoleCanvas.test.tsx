@@ -152,17 +152,38 @@ describe('the hole background on /projection?layout=rabbit-hole', () => {
     expect(lastPhase() - start).toBeCloseTo(0.04, 5)
   })
 
-  it('pauses while an overlay is active', async () => {
+  it.each([
+    ['sleep', 'away', 0.4],
+    ['closed', 'closed', 0.25],
+    ['massage', 'closed-for-days', 0.25],
+  ] as const)('keeps running in a cafe state (overlay %s → %s), eased to x%s', async (overlay, _state, multiplier) => {
+    server.displayControl = displayControlV1({
+      desired: { overlay, visualization: 'none', visualizationMode: 'background' },
+    })
+    const canvas = await holeCanvasAt('/projection?layout=rabbit-hole')
+    expect(canvas.getAttribute('data-hole-state')).toBe('running')
+
+    for (let now = 1000; now <= 6000; now += 100) tick(now) // let the speed ease in
+    const start = lastPhase()
+    tick(6100) // 0.1s at the default speed 0.4, times the state's multiplier
+    expect(lastPhase() - start).toBeCloseTo(0.04 * multiplier, 5)
+  })
+
+  it('still stops in a cafe state for a hidden tab and reduced motion', async () => {
     server.displayControl = displayControlV1({
       desired: { overlay: 'closed', visualization: 'none', visualizationMode: 'background' },
     })
     const canvas = await holeCanvasAt('/projection?layout=rabbit-hole')
+
+    setVisibility('hidden')
     expect(canvas.getAttribute('data-hole-state')).toBe('paused')
-    // The overlay animates itself, so count hole draws rather than frames.
-    draw.mockClear()
-    tick(1000)
-    tick(1100)
-    expect(draw).not.toHaveBeenCalled()
+    expect(frames.size).toBe(0)
+    setVisibility('visible')
+    expect(canvas.getAttribute('data-hole-state')).toBe('running')
+
+    setReducedMotion(true)
+    expect(canvas.getAttribute('data-hole-state')).toBe('static')
+    expect(frames.size).toBe(0)
   })
 
   it('pauses while the tab is hidden and resumes without a jump', async () => {

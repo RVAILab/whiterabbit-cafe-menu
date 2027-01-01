@@ -56,7 +56,8 @@ const isGulpKey = (event: KeyboardEvent) =>
  * layout and hole canvas. The other triggers (menu change, schedule, remote
  * effect command) call `gulp()` from their own hooks.
  *
- * Refused while: running, disabled/no stage, an overlay is up, reduced motion,
+ * Refused while: running, disabled/no stage, the cafe is not open (or is in
+ * the clubhouse overlay), reduced motion,
  * calibrating, or within 60s of the last gulp (unless `ignoreGap`).
  *
  * The G key gulps with `ignoreGap`. It listens on `document` in the bubble
@@ -65,7 +66,7 @@ const isGulpKey = (event: KeyboardEvent) =>
  * calibration capture listener on `window` still swallows it while calibrating.
  */
 export function useGulp({ enabled, stageRef }: UseGulpOptions): Gulp {
-  const { overlayMode } = useSleepMode()
+  const { cafeState, isClubhouseMode } = useSleepMode()
   const { isCalibrating } = useCalibration()
   const [controller] = useState(createGulpController)
 
@@ -75,7 +76,8 @@ export function useGulp({ enabled, stageRef }: UseGulpOptions): Gulp {
       refusal: () => {
         if (!enabled) return 'disabled'
         if (!stageRef.current) return 'no stage'
-        if (overlayMode !== 'none') return 'overlay'
+        if (cafeState !== 'open') return 'cafe state'
+        if (isClubhouseMode) return 'clubhouse'
         if (prefersReducedMotion()) return 'reduced motion'
         if (isCalibrating) return 'calibrating'
         return null
@@ -84,7 +86,7 @@ export function useGulp({ enabled, stageRef }: UseGulpOptions): Gulp {
         if (stageRef.current) aimTargets(stageRef.current)
       },
     })
-  }, [controller, enabled, overlayMode, isCalibrating, stageRef])
+  }, [controller, enabled, cafeState, isClubhouseMode, isCalibrating, stageRef])
   const state = useSyncExternalStore(controller.subscribe, controller.getState)
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode, type Ref } from 'react'
 import type { CalibrationApi } from '../context/calibrationContext'
 import { planPlates } from '../lib/platePlanner'
+import type { CafeState } from '../lib/cafeState'
 import type { ProjectedMenuDocument } from '../lib/projectedMenu'
 import { CalibrationGrid, CalibrationHandles } from './Calibration'
 import { PinnedSurface } from './PinnedSurface'
@@ -26,13 +27,10 @@ export interface RabbitHoleLayoutProps {
   menuFooter?: ReactNode
   /** Gulp "*hic*" (z 3). */
   hic?: ReactNode
-  /**
-   * Sleep / closed / massage overlays. Drawn in viewport space outside the
-   * pin, as in the standard layout: they are sized in vw and position: fixed,
-   * so inside the scaled stage they would be scaled twice. This deviates from
-   * SPEC §2 (overlays as stage layer z 5) until they are converted to stage units.
-   */
-  overlays?: ReactNode
+  /** The cafe state's content (z 5), e.g. the closed card. */
+  status?: ReactNode
+  /** Carried on the stage as `data-cafe-state`. */
+  cafeState?: CafeState
   /** Stage state classes, e.g. `gulping`. */
   stageClassName?: string
   stageRef?: Ref<HTMLDivElement>
@@ -51,7 +49,8 @@ export function RabbitHoleLayout({
   holeEvent,
   menuFooter,
   hic,
-  overlays,
+  status,
+  cafeState,
   stageClassName,
   stageRef,
   onDoesNotFit,
@@ -62,7 +61,6 @@ export function RabbitHoleLayout({
   return (
     <PinnedSurface
       corners={calibration?.corners}
-      overlays={overlays}
       viewport={calibration?.isCalibrating && calibration.corners && (
         <CalibrationHandles
           corners={calibration.corners}
@@ -72,12 +70,13 @@ export function RabbitHoleLayout({
         />
       )}
     >
-      <Stage ref={stageRef} className={stageClassName}>
+      <Stage ref={stageRef} className={stageClassName} cafeState={cafeState}>
         <StageLayer layer="background">{background}</StageLayer>
         <StageLayer layer="hole-event">{holeEvent}</StageLayer>
         <StageLayer layer="menu"><RabbitHoleMenu plates={plates} footer={menuFooter} onDoesNotFit={onDoesNotFit} /></StageLayer>
         <StageLayer layer="hic">{hic}</StageLayer>
         <StageLayer layer="hud"><RabbitHoleHud /></StageLayer>
+        <StageLayer layer="status">{status}</StageLayer>
         <StageLayer layer="calibration-grid">{calibrating && <CalibrationGrid />}</StageLayer>
       </Stage>
     </PinnedSurface>

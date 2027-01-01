@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import type { CafeState } from '../lib/cafeState'
 
 export type StageLayer =
   | 'background'
@@ -6,6 +7,7 @@ export type StageLayer =
   | 'menu'
   | 'hic'
   | 'hud'
+  | 'status'
   | 'calibration-grid'
 
 interface StageProps {
@@ -13,16 +15,19 @@ interface StageProps {
   ref?: Ref<HTMLDivElement>
   /** Extra state classes, e.g. `gulping`. */
   className?: string
+  /** Carried as `data-cafe-state`, for CSS to key off. */
+  cafeState?: CafeState
   children: ReactNode
 }
 
 /** The fixed 1920×1080 coordinate space. Every position inside is in stage px. */
-export function Stage({ ref, className, children }: StageProps) {
+export function Stage({ ref, className, cafeState, children }: StageProps) {
   return (
     <div
       ref={ref}
       className={className ? `rh-stage ${className}` : 'rh-stage'}
       data-testid="rabbit-hole-stage"
+      data-cafe-state={cafeState}
     >
       {children}
     </div>
