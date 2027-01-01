@@ -1,13 +1,28 @@
-import type { ProjectedMenuDocumentV2, ProjectedMenuItemV1, ProjectedMenuItemV2 } from '../lib/projectedMenu'
+import { isCafeBarMenu, type ProjectedMenuDocumentV2, type ProjectedMenuItemV1, type ProjectedMenuItemV2 } from '../lib/projectedMenu'
 
 /** One section on the featured wall: its pictured item (absent for later food sections) and the rest as lines. */
 export interface FeaturedBlock {
   id: string
   label: string
   featured?: ProjectedMenuItemV2
+  /** The food photo can illustrate the section even when a different dish leads. */
+  picture?: ProjectedMenuItemV2
+  showDescriptions?: boolean
   /** Lead block only: the next item, shown big (name, price, description) under the featured one. */
   runnerUp?: ProjectedMenuItemV2
   items: ProjectedMenuItemV2[]
+}
+
+export interface DrinkSide {
+  label: 'Café' | 'Bar'
+  featured?: ProjectedMenuItemV2
+  columns: [FeaturedBlock[], FeaturedBlock[]]
+}
+
+interface MixedPlan {
+  cafe: DrinkSide
+  bar: DrinkSide
+  food: FeaturedBlock[]
 }
 
 export interface FeaturedPlan {
@@ -31,25 +46,89 @@ function pictured(section: ProjectedMenuDocumentV2['sections'][number]): Feature
   return { id: section.id, label: section.name, featured, items: section.items.filter((item) => item !== featured) }
 }
 
+// A snapshot of the approved Oct 2–Dec 30 selection, by product template
+// (all sizes together). Only names, prices and stock from this poll may render.
+const picks = {
+  espresso: [291, 677, 272, 309, 1194],
+  classics: [19, 24, 22, 25, 21],
+  cocktails: [1134, 1163, 1164, 834],
+  favorites: [907, 533, 40, 785, 1261],
+  savory: [1275, 1195, 1233, 1250, 1256, 1260],
+  sweet: [1166, 769, 660],
+}
+
+function select(items: ProjectedMenuItemV2[], ids: number[]) {
+  const byTemplate = new Map(items.map(item => [item.templateId, item]))
+  return ids.flatMap(id => {
+    const item = byTemplate.get(id)
+    if (!item || item.stockStatus === 'sold-out') return []
+    const variants = item.variants.filter(v => v.stockStatus !== 'sold-out')
+    if (item.variants.length && !variants.length) return []
+    return [{ ...item, variants, basePrice: variants[0]?.price ?? item.basePrice }]
+  })
+}
+
+function pickedSide(label: DrinkSide['label'], items: ProjectedMenuItemV2[]): DrinkSide {
+  const cafe = label === 'Café'
+  const [featured, ...signatures] = select(items, cafe ? picks.espresso : picks.cocktails)
+  const standards = select(items, cafe ? picks.classics : picks.favorites)
+  return {
+    label, featured,
+    columns: [
+      signatures.length ? [{ id: 'house', label: cafe ? 'Signature espresso' : 'Signature cocktails', items: signatures, showDescriptions: true }] : [],
+      standards.length ? [{ id: 'standards', label: cafe ? 'Classics' : 'Bar favorites', items: standards }] : [],
+    ],
+  }
+}
+
+/** Other mixed menus keep staff's sections in order, including every bar section. */
+function sectionSide(label: DrinkSide['label'], sections: ProjectedMenuDocumentV2['sections']): DrinkSide {
+  const [first, ...rest] = sections
+  const lead = pictured(first)
+  const columns: DrinkSide['columns'] = [[], []]
+  const blocks = [lead, ...rest.map(({ id, name, items }) => ({ id, label: name, items }))]
+  blocks.forEach((block, index) => columns[index % 2].push(block))
+  return { label, featured: lead.featured, columns }
+}
+
+function planFood(document: ProjectedMenuDocumentV2): FeaturedBlock[] {
+  const [first, ...later] = sectionsOn(document, 'eat-me')
+  return first ? [pictured(first), ...later.map(s => ({ id: s.id, label: s.name, items: s.items }))] : []
+}
+
+export function planMixed(document: ProjectedMenuDocumentV2): MixedPlan | null {
+  if (document.menu?.showcase) return null
+  const cafe = sectionsOn(document, 'drink-me')
+  const bar = sectionsOn(document, 'bar')
+  if (!isCafeBarMenu(document.menu)) {
+    if (!cafe.length || !bar.length) return null
+    return { cafe: sectionSide('Café', cafe), bar: sectionSide('Bar', bar), food: planFood(document) }
+  }
+  const dishes = sectionsOn(document, 'eat-me').flatMap(s => s.items)
+  const food: FeaturedBlock[] = []
+  for (const [id, label, ids] of [['savory', 'Eat Me', picks.savory], ['sweet', 'Sweet', picks.sweet]] as const) {
+    const [featured, ...items] = select(dishes, ids)
+    if (featured) food.push({ id, label, featured, items })
+  }
+  if (food.length) food[0].picture = [food[0].featured, ...food[0].items].find(item => item?.imageUrl)
+  return {
+    cafe: pickedSide('Café', cafe.flatMap(s => s.items)),
+    bar: pickedSide('Bar', bar.flatMap(s => s.items)),
+    food,
+  }
+}
+
 /**
- * Assign the v2 sections to the featured wall. Drink sections by position:
- * the first is the lead block, the next four the grid; bar sections follow the
- * café's drinks (a Bar menu is only bar sections). shortcut: drink sections past the fifth are dropped silently; give
- * the wall a sixth slot (or fall back) if the menu ever grows that far.
+ * The original Featured grid: the lead plus four blocks. Mixed menus
+ * take the separate plan above before this cap can discard a bar section.
  */
 export function planFeatured(document: ProjectedMenuDocumentV2): FeaturedPlan {
-  const [firstFood, ...laterFood] = sectionsOn(document, 'eat-me')
   // Bar sections are drinks too, after the café's (a Bar menu has only them, so they lead).
   const drinkSections = [...sectionsOn(document, 'drink-me'), ...sectionsOn(document, 'bar')]
   const [lead, ...grid] = drinkSections.slice(0, MAX_DRINK_BLOCKS).map(pictured)
   // The lead block has room for a second big item beside its cup: the first in its list (set by order in Back office).
   const drinks = lead ? [{ ...lead, runnerUp: lead.items[0], items: lead.items.slice(1) }, ...grid] : []
-  return {
-    drinks,
-    food: firstFood
-      ? [pictured(firstFood), ...laterFood.map((s) => ({ id: s.id, label: s.name, items: s.items }))]
-      : [],
-  }
+  return { drinks, food: planFood(document) }
 }
 
 /** A showcase menu (e.g. a festival special): its title and each drink section's star; null for any other menu. */

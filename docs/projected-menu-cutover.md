@@ -97,3 +97,31 @@ After sign-off:
 - Retire projected-menu-only Sanity deployment configuration and credentials.
 - Preserve any required Sanity export for historical reference.
 - Record the deployed player and WR-POS versions and the approver/date.
+
+## Café + Bar (issue 78)
+
+The player selects the approved two café, two bar and one food columns by the
+Works menu id `cafe-bar`. The list in `planFeatured.ts` is the December 2026
+selection by product template. Prices, sizes, descriptions, pictures and presence
+come from the current feed. Reordering a shared section will not reorder this list.
+The standalone menus keep their existing order and stars.
+
+Release only after the player is deployed and staff confirm the offerings.
+`cafe-bar.json` lists the individual Works projector layout operations in order.
+The release operator applies them individually.
+
+1. In the signed-in Works projector editor, check the menu id and both extras
+   section ids are unused, the six existing sections have the intended sides,
+   and Green Light (834), Lager (40) and Australian Honeycake (1166) are still
+   unplaced. Stop on a conflict: placing an existing item moves it globally.
+2. Use the editor or send one object at a time to `POST /api/plan/projector-menu/layout`.
+   Check the returned editor view after each change. Never replay an add on a
+   retry. Keep the extras exclusive to this menu. Skip unconfirmed offerings.
+   The three stars request the two drink photos and the salad photo.
+3. Check honeycake and chicken noodle soup in person: a zero stock count
+   can appear as `untracked`. If soup is unavailable, keep Café + Bar off
+   the wall until staff have corrected the shared listing or restocked it.
+4. Check the current wall menu is unchanged. At the approved service time
+   select Café + Bar, check `/api/projected-menu` and `/projection` after
+   the next poll, then inspect the physical wall. Roll back by selecting the
+   prior menu. No change to the global layout or prices is needed.

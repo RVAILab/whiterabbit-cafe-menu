@@ -1,0 +1,19 @@
+[
+  { "op": "add-menu", "name": "Café + Bar" },
+  { "op": "add-section", "name": "Bar extras", "side": "bar" },
+  { "op": "add-section", "name": "Sweet extras", "side": "eat-me" },
+  { "op": "place-item", "tmplId": 834, "section": "bar-extras" },
+  { "op": "place-item", "tmplId": 40, "section": "bar-extras" },
+  { "op": "place-item", "tmplId": 1166, "section": "sweet-extras" },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "noble-coffee", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "cocktails", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "beer-cider", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "wine-bubbles", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "bar-extras", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "eat-me", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "sweet", "included": true },
+  { "op": "set-menu-section", "menu": "cafe-bar", "section": "sweet-extras", "included": true },
+  { "op": "set-section-featured", "menu": "cafe-bar", "section": "noble-coffee", "tmplId": 291 },
+  { "op": "set-section-featured", "menu": "cafe-bar", "section": "cocktails", "tmplId": 1134 },
+  { "op": "set-section-featured", "menu": "cafe-bar", "section": "eat-me", "tmplId": 1256 }
+]
