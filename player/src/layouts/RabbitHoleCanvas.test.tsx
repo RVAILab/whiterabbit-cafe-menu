@@ -181,6 +181,19 @@ describe('the hole background on /projection?layout=rabbit-hole', () => {
     expect(lastPhase()).toBeCloseTo(before, 5)
   })
 
+  it('draws one frame at mount when the tab starts hidden', async () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    const canvas = await holeCanvasAt('/projection?layout=rabbit-hole')
+    expect(canvas.getAttribute('data-hole-state')).toBe('paused')
+    expect(draw).toHaveBeenCalledTimes(1) // a hole, not a black screen
+    expect(frames.size).toBe(0)
+
+    setVisibility('visible')
+    expect(canvas.getAttribute('data-hole-state')).toBe('running')
+    tick(1000)
+    expect(draw).toHaveBeenCalledTimes(2)
+  })
+
   it('holds a static frame under prefers-reduced-motion', async () => {
     stubMatchMedia(true)
     const canvas = await holeCanvasAt('/projection?layout=rabbit-hole')

@@ -9,7 +9,8 @@ import type { HoleVariant } from './holeVariants'
  * - `variant`       which registered variant draws (switching keeps the phase)
  * - `speed`         config speed (`?speed=` / display control), 1 = prototype
  * - `speedTarget`   multiplier the loop eases toward (gulp: 5, then back to 1)
- * - `paused`        stop drawing (overlay, hidden tab, calibration…)
+ * - `paused`        stop drawing (overlay, hidden tab, calibration…); a loop
+ *                   that starts paused still draws one frame
  * - `reducedMotion` phase frozen: one static frame, no loop
  *
  * The loop's state is mirrored on the canvas as `data-hole-state`
@@ -101,6 +102,9 @@ export function createHoleLoop(
       stopFrames()
       // Reduced motion: one readable frame, redrawn only when the variant changes.
       if (next === 'static' && (state !== 'static' || variantChanged)) draw()
+      // Booting paused (a projector browser started in the background): draw the
+      // first frame anyway, so the hole is never a blank black screen.
+      else if (next === 'paused' && state === 'idle') draw()
     }
     setState(next)
   }
